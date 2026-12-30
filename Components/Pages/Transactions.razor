@@ -1,0 +1,25 @@
+@page "/transactions"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject WalletService Wallets
+@inject AuthenticationStateProvider Auth
+
+<h2>Historique des transactions</h2>
+<table>
+    <tr><th>Date (UTC)</th><th>Type</th><th>Montant</th></tr>
+    @foreach (var t in items)
+    {
+        <tr><td>@t.CreatedAt.ToString("g")</td><td>@t.Type</td><td>@t.Amount.ToString("N2")</td></tr>
+    }
+</table>
+
+@code {
+    private List<WalletTransaction> items = new();
+    private int userId;
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await Auth.GetAuthenticationStateAsync();
+        userId = int.Parse(state.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        items = await Wallets.HistoryAsync(userId);
+    }
+}

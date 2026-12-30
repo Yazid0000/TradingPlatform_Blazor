@@ -1,0 +1,18 @@
+<nav>
+    <a href="">TradingPlatform</a>
+    <a href="dashboard">Tableau de bord</a>
+    <a href="market">Marché</a>
+    <AuthorizeView>
+        <Authorized>
+            <a href="wallet">Portefeuille</a>
+            <a href="deposit">Dépôt</a>
+            <a href="withdraw">Retrait</a>
+            <a href="transactions">Transactions</a>
+            <form method="post" action="auth/logout">
+                <AntiforgeryToken />
+                <button>Déconnexion (@context.User.Identity!.Name)</button>
+            </form>
+        </Authorized>
+        <NotAuthorized><a href="login">Connexion</a> <a href="register">Inscription</a></NotAuthorized>
+    </AuthorizeView>
+</nav>

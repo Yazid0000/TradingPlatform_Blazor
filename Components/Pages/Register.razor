@@ -1,0 +1,11 @@
+@page "/register"
+<h2>Inscription</h2>
+@if (Error is not null) { <p class="error">Inscription impossible (email déjà utilisé ou mot de passe trop court).</p> }
+<form method="post" action="auth/register">
+    <AntiforgeryToken />
+    <input name="name" placeholder="Nom" required />
+    <input name="email" type="email" placeholder="Email" required />
+    <input name="password" type="password" placeholder="Mot de passe (8 caractères min.)" minlength="8" required />
+    <button>Créer le compte</button>
+</form>
+@code { [SupplyParameterFromQuery] public string? Error { get; set; } }

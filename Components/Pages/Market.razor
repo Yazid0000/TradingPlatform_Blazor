@@ -1,0 +1,32 @@
+@page "/market"
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject MarketDataService Data
+@inject NavigationManager Nav
+
+<h2>Marché en direct</h2>
+<table>
+    <tr><th>Actif</th><th>Prix (USDT)</th><th>Variation 24 h</th></tr>
+    @foreach (var q in quotes)
+    {
+        <tr><td>@q.Name</td><td>@q.Price.ToString("N2")</td>
+            <td class="@(q.VariationPercent >= 0 ? "up" : "error")">@q.VariationPercent.ToString("N2") %</td></tr>
+    }
+</table>
+
+@code {
+    private List<Quote> quotes = new();
+    private HubConnection? hub;
+
+    protected override async Task OnInitializedAsync() => quotes = await Data.LatestAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        hub = new HubConnectionBuilder().WithUrl(Nav.ToAbsoluteUri("/hubs/market")).WithAutomaticReconnect().Build();
+        hub.On<List<Quote>>("PricesUpdated", list => InvokeAsync(() => { quotes = list; StateHasChanged(); }));
+        await hub.StartAsync();
+    }
+
+    public async ValueTask DisposeAsync() { if (hub is not null) await hub.DisposeAsync(); }
+}

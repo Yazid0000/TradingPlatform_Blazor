@@ -1,0 +1,19 @@
+@page "/wallet"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject WalletService Wallets
+@inject AuthenticationStateProvider Auth
+
+<h2>Mon portefeuille</h2>
+<p>Solde : <strong>@wallet?.Balance.ToString("N2") @wallet?.Currency</strong></p>
+
+@code {
+    private TradingPlatform.Models.Wallet? wallet;
+    private int userId;
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await Auth.GetAuthenticationStateAsync();
+        userId = int.Parse(state.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        wallet = await Wallets.GetAsync(userId);
+    }
+}

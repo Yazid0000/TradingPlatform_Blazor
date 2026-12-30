@@ -1,0 +1,24 @@
+@page "/withdraw"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject WalletService Wallets
+@inject AuthenticationStateProvider Auth
+
+<h2>Retrait (argent virtuel)</h2>
+<input type="number" min="1" step="0.01" @bind="amount" />
+<button @onclick="Submit">Valider</button>
+<p>@message</p>
+
+@code {
+    private decimal amount;
+    private string message = "";
+    private int userId;
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await Auth.GetAuthenticationStateAsync();
+        userId = int.Parse(state.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        await Wallets.GetAsync(userId);
+    }
+    private async Task Submit() =>
+        message = amount > 0 ? await Wallets.MoveAsync(userId, -amount) : "Montant invalide.";
+}

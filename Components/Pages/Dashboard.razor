@@ -1,0 +1,79 @@
+@page "/dashboard"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject MarketDataService Data
+@inject TradingService Trading
+@inject AuthenticationStateProvider Auth
+
+<h2>Tableau de bord</h2>
+
+<h3>Graphique (cours de clôture)</h3>
+<select @bind="symbol" @bind:after="Chart">
+    @foreach (var s in MarketDataService.Cryptos) { <option value="@s.Key">@s.Value</option> }
+</select>
+<select @bind="interval" @bind:after="Chart">
+    @foreach (var i in MarketDataService.Intervals) { <option>@i</option> }
+</select>
+<svg viewBox="0 0 600 200" style="width:100%"><polyline points="@points" fill="none" stroke="#2563eb" stroke-width="2" /></svg>
+
+<h3>Nouvel ordre</h3>
+<select @bind="assetId">
+    <option value="0">Choisir un actif</option>
+    @foreach (var q in quotes) { <option value="@q.AssetId">@q.Name</option> }
+</select>
+<select @bind="type"><option value="buy">Achat</option><option value="sell">Vente</option></select>
+<input type="number" step="any" @bind="quantity" placeholder="Quantité" />
+<input type="number" step="any" @bind="price" placeholder="Prix" />
+<button @onclick="Send">Envoyer l'ordre</button>
+<p>@message</p>
+
+<h3>Mes 10 derniers ordres</h3>
+<table>
+    @foreach (var o in orders)
+    {
+        <tr><td>@o.Asset?.Name</td><td>@o.Type</td><td>@o.Quantity.ToString("0.####")</td><td>@o.Price.ToString("N2")</td><td>@o.Status</td></tr>
+    }
+</table>
+
+@code {
+    private List<Quote> quotes = new();
+    private List<Order> orders = new();
+    private string symbol = "BTCUSDT", interval = "1h", type = "buy", message = "", points = "";
+    private int assetId, userId;
+    private decimal quantity, price;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await Auth.GetAuthenticationStateAsync();
+        userId = int.Parse(state.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        quotes = await Data.LatestAsync();
+        orders = await Trading.OrdersAsync(userId);
+        await Chart();
+    }
+
+    private async Task Chart()
+    {
+        try
+        {
+            var c = await Data.KlinesAsync(symbol, interval, 100);
+            if (c.Count < 2) return;
+            var min = c.Min(x => x.Close);
+            var range = Math.Max(c.Max(x => x.Close) - min, 0.00000001m);
+            points = string.Join(" ", c.Select((x, i) =>
+                FormattableString.Invariant($"{i * 600.0 / (c.Count - 1):0.#},{190 - (double)((x.Close - min) / range) * 180:0.#}")));
+        }
+        catch (HttpRequestException) { message = "Binance indisponible."; }
+    }
+
+    private async Task Send()
+    {
+        try
+        {
+            await Trading.CreateOrderAsync(userId, assetId, type, quantity, price);
+            message = "Ordre créé.";
+            orders = await Trading.OrdersAsync(userId);
+        }
+        catch (ArgumentException e) { message = e.Message; }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException) { message = "Ordre refusé (solde insuffisant ?)."; }
+    }
+}
